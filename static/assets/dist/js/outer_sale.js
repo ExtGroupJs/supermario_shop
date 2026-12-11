@@ -4,6 +4,9 @@ const csrfToken = document.cookie
   .find((c) => c.trim().startsWith("csrftoken="))
   ?.split("=")[1];
 
+// Global axios timeout to prevent hanging requests
+axios.defaults.timeout = 10000; // 10 seconds
+
 let selectedShopId = localStorage.getItem("selectedShopId");
 let url = "/business-gestion/shop-products/";
 const clientsUrl = "/client-gestion/clients/";
@@ -41,13 +44,11 @@ $(document).ready(function () {
 function updatePaymentMethodUI() {
   const display = $("#payment_method_display");
   const help = $("#paymentMethodHelp");
-  
+
   if (currentPaymentMethod === "Z") {
     display.html('<span class="badge badge-info">ZELLE</span>');
-    help.text("Modo ZELLE: precios base sin recargo.");
   } else if (currentPaymentMethod === "U") {
-    display.html('<span class="badge badge-success">USD (+15%)</span>');
-    help.text("Modo USD: cada importe incluye un 15% de recargo calculado en el navegador.");
+    display.html('<span class="badge badge-success">USD</span>');
   } else {
     display.html('<span class="text-muted">Sin seleccionar</span>');
     help.text("Debe seleccionar un método de pago antes de buscar productos.");
@@ -58,7 +59,7 @@ function toggleProductSearchEnabled() {
   const productoSelect = $("#producto");
   const agregarBtn = $("#agregarProducto");
   const cantidadInput = $("#cantidad");
-  
+
   if (currentPaymentMethod) {
     productoSelect.prop("disabled", false);
     agregarBtn.prop("disabled", false);
@@ -72,7 +73,10 @@ function toggleProductSearchEnabled() {
     productoSelect.prop("disabled", true);
     agregarBtn.prop("disabled", true);
     cantidadInput.prop("disabled", true);
-    productoSelect.empty().append('<option value="">— Seleccione método de pago primero —</option>').trigger("change");
+    productoSelect
+      .empty()
+      .append('<option value="">— Seleccione método de pago primero —</option>')
+      .trigger("change");
     productosSeleccionados = [];
     actualizarTabla();
   }
@@ -104,7 +108,12 @@ function formatearImporte(importe) {
 
 // Check if any product has invalid importe
 function hayImportesInvalidos() {
-  return productosSeleccionados.some(item => item.importe === null || item.importe === undefined || isNaN(item.importe));
+  return productosSeleccionados.some(
+    (item) =>
+      item.importe === null ||
+      item.importe === undefined ||
+      isNaN(item.importe),
+  );
 }
 
 function buildComprobanteText({
@@ -238,7 +247,7 @@ async function mostrarComprobanteConCopia(titulo, comprobanteText) {
 
 // Clientes registrados
 function cargarClientes() {
-  const params = { page_size: 1000 };
+  const params = { page_size: 100 };
   if (selectedShopId) {
     params.shop = selectedShopId;
   }
@@ -287,7 +296,9 @@ function onClienteChange() {
 
   selectedClientId = cliente.id;
   $("#client").val(cliente.name).prop("readonly", true);
-  $("#client_phone").val(cliente.phone || "").prop("readonly", true);
+  $("#client_phone")
+    .val(cliente.phone || "")
+    .prop("readonly", true);
 }
 
 // Función para cargar productos
@@ -311,7 +322,7 @@ function cargarProductos() {
           );
         }
       });
-      
+
       // Initialize select2 for producto
       select.select2({
         dropdownParent: $("#ventaForm"),
@@ -323,7 +334,7 @@ function cargarProductos() {
 
       // Reset to first option
       select.val("").trigger("change");
-      
+
       // Load first product if available
       if (productos.length > 0) {
         cargarProductoEspecifico(productos[0].id);
@@ -360,7 +371,10 @@ function cargarProductoEspecifico(id) {
       mostrarImagenesProducto(especificProducto?.product);
 
       // Set default quantity to 1
-      $("#cantidad").val(1).prop("max", especificProducto.quantity).prop("min", 1);
+      $("#cantidad")
+        .val(1)
+        .prop("max", especificProducto.quantity)
+        .prop("min", 1);
 
       load.hidden = true;
     })
@@ -414,7 +428,11 @@ $("#agregarProducto").on("click", function () {
   }
 
   const cantidadNum = parseInt(cantidad);
-  if (isNaN(cantidadNum) || cantidadNum < 1 || cantidadNum > especificProducto.quantity) {
+  if (
+    isNaN(cantidadNum) ||
+    cantidadNum < 1 ||
+    cantidadNum > especificProducto.quantity
+  ) {
     $("#cantidad").focus().select().addClass("is-invalid");
     Swal.fire({
       icon: "error",
@@ -497,9 +515,9 @@ function actualizarTabla() {
             </tr>
         `);
   });
-  
+
   showimport.innerText = `Importe total: ${importe_total.toFixed(2)}$`;
-  
+
   // Enable/disable Crear Venta based on valid imports
   const crearVentaBtn = $("#crearVenta");
   if (productosSeleccionados.length > 0 && !hasInvalidImporte) {
@@ -522,7 +540,7 @@ function eliminarProducto(id) {
 // Crear venta
 $("#crearVenta").on("click", function () {
   load.hidden = false;
-  
+
   if (productosSeleccionados.length === 0) {
     Swal.fire({
       icon: "error",
@@ -600,7 +618,10 @@ $("#crearVenta").on("click", function () {
         extraInfo,
       });
 
-      await mostrarComprobanteConCopia("Venta creada con éxito", comprobanteText);
+      await mostrarComprobanteConCopia(
+        "Venta creada con éxito",
+        comprobanteText,
+      );
 
       productosSeleccionados = [];
       $("#productosTable tbody").empty();
