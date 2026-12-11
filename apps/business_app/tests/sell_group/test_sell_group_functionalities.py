@@ -433,9 +433,7 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
         self.assertEqual(updated_logs_sp2.count(), 2)
 
         expected_sell_log = f"(Venta {created_group.id})"
-        expected_cancel_log = (
-            f"(Venta {created_group.id} cancelada)"
-        )
+        expected_cancel_log = f"(Venta {created_group.id} cancelada)"
 
         self.assertEqual(updated_logs_sp1.first().extra_log_info, expected_sell_log)
         self.assertEqual(updated_logs_sp2.first().extra_log_info, expected_sell_log)
@@ -646,7 +644,9 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
         self.user.groups.add(Groups.SHOP_SELLER)
         self.client.force_login(self.user)
         client_name = self.faker.name()
-        existing_client = baker.make(Client, name=client_name, phone=None, shop=self.user.shop)
+        existing_client = baker.make(
+            Client, name=client_name, phone=None, shop=self.user.shop
+        )
 
         url = reverse("sell-groups-list")
         response = self.client.post(
@@ -661,7 +661,10 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
         self.assertEqual(
-            Client.objects.filter(name__iexact=client_name, shop=self.user.shop).count(), 1
+            Client.objects.filter(
+                name__iexact=client_name, shop=self.user.shop
+            ).count(),
+            1,
         )
         created_group = SellGroup.objects.get(id=response.json()["id"])
         self.assertEqual(created_group.client, existing_client)
@@ -722,16 +725,18 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
     def _make_group_for_report(self, **kwargs):
         """Sell group with one sell, ready to be reported."""
         sell_group = baker.make(SellGroup, **kwargs)
+        product = baker.make(Product, name="Filtro de Aire")
+        shop_product = ShopProducts.objects.create(
+            shop=self.shop,
+            product=product,
+            cost_price=1,
+            sell_price=Decimal("10.00"),
+            quantity=50,
+        )
         baker.make(
             Sell,
             sell_group=sell_group,
-            shop_product=baker.make(
-                ShopProducts,
-                product=baker.make(Product, name="Filtro de Aire"),
-                cost_price=1,
-                sell_price=Decimal("10.00"),
-                quantity=50,
-            ),
+            shop_product=shop_product,
             quantity=3,
         )
         return sell_group
@@ -834,9 +839,7 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
         self.user.groups.add(Groups.SHOP_OWNER)
         self.client.force_login(self.user)
 
-        url = reverse(
-            "sell-groups-warehouse-report", kwargs={"pk": sell_group.id}
-        )
+        url = reverse("sell-groups-warehouse-report", kwargs={"pk": sell_group.id})
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
@@ -866,9 +869,7 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
         self.user.groups.add(Groups.SHOP_OWNER)
         self.client.force_login(self.user)
 
-        url = reverse(
-            "sell-groups-warehouse-report", kwargs={"pk": sell_group.id}
-        )
+        url = reverse("sell-groups-warehouse-report", kwargs={"pk": sell_group.id})
         report = self.client.get(url).json()["report"]
         self.assertNotIn("Cliente:", report)
         self.assertNotIn("Juan Perez", report)
@@ -895,9 +896,7 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
         self.user.groups.add(Groups.SHOP_OWNER)
         self.client.force_login(self.user)
 
-        url = reverse(
-            "sell-groups-warehouse-report", kwargs={"pk": sell_group.id}
-        )
+        url = reverse("sell-groups-warehouse-report", kwargs={"pk": sell_group.id})
         report = self.client.get(url).json()["report"]
 
         self.assertIn("   Cantidad: 3\n   Pallet: 1A2", report)
@@ -908,9 +907,7 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
         viewset, asi que SHOP_SELLER tambien puede generarlo.
         """
         sell_group = self._make_group_for_report(total=Decimal("30.00"))
-        url = reverse(
-            "sell-groups-warehouse-report", kwargs={"pk": sell_group.id}
-        )
+        url = reverse("sell-groups-warehouse-report", kwargs={"pk": sell_group.id})
 
         allowed_groups = [Groups.SUPER_ADMIN, Groups.SHOP_OWNER, Groups.SHOP_SELLER]
         self._test_permissions(
@@ -928,17 +925,17 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
 
     @freeze_time("2026-03-10 12:00:00")
     def test_period_report_defaults_to_today_when_no_date_is_sent(self):
-        """Sin fechas el reporte trae los grupos de HOY, no los de todo el historico."""
+        """Sin fechas el reporte trae TODOS los grupos no entregados, sin filtrar por fecha."""
         self._make_group_at(datetime(2026, 3, 10, 9, 0), total=Decimal("50.00"))
         self._make_group_at(datetime(2026, 3, 9, 9, 0), total=Decimal("999.00"))
 
         response = self._period_report()
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.json()["start_date"], "2026-03-10")
-        self.assertEqual(response.json()["end_date"], "2026-03-10")
-        self.assertEqual(response.json()["groups"], 1)
-        self.assertNotIn("$999.00", response.json()["report"])
+        # Sin filtro de fechas, se muestran TODOS los grupos no entregados
+        self.assertEqual(response.json()["groups"], 2)
+        self.assertIn("$50.00", response.json()["report"])
+        self.assertIn("$999.00", response.json()["report"])
 
     @freeze_time("2026-03-10 12:00:00")
     def test_period_report_lists_one_line_per_sell_group_and_ends_with_the_total(self):
@@ -956,8 +953,8 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
         self.assertNotIn("TOTAL: $85.00", report)
 
     @freeze_time("2026-03-10 12:00:00")
-    def test_period_report_does_not_show_payment_method_or_client(self):
-        """El reporte por periodo solo muestra totales por día, sin datos de grupo."""
+    def test_period_report_does_not_show_client_or_internal_data(self):
+        """El reporte por periodo solo muestra totales por día, sin datos de cliente o id."""
         self._make_group_at(
             datetime(2026, 3, 10, 9, 0),
             total=Decimal("50.00"),
@@ -977,6 +974,137 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
         self.assertNotIn("Id:", report)
 
     @freeze_time("2026-03-10 12:00:00")
+    def test_period_report_shows_zelle_amount_in_parentheses(self):
+        """Cuando hay ventas por Zelle, se muestra el monto entre paréntesis."""
+        self._make_group_at(
+            datetime(2026, 3, 10, 9, 0),
+            total=Decimal("100.00"),
+            payment_method=SellGroup.PAYMENT_METODS.ZELLE,
+        )
+        self._make_group_at(
+            datetime(2026, 3, 10, 11, 0),
+            total=Decimal("50.00"),
+            payment_method=SellGroup.PAYMENT_METODS.USD,
+        )
+
+        report = self._period_report().json()["report"]
+
+        self.assertIn("10-Mar-2026 | Total: $150.00 (100.00 ZELLE)", report)
+        self.assertIn("TOTAL: $150.00 (100.00 ZELLE)", report)
+
+    @freeze_time("2026-03-10 12:00:00")
+    def test_period_report_shows_a_entregar(self):
+        """El total menos Zelle es el monto a entregar."""
+        self._make_group_at(
+            datetime(2026, 3, 10, 9, 0),
+            total=Decimal("200.00"),
+            payment_method=SellGroup.PAYMENT_METODS.ZELLE,
+        )
+        self._make_group_at(
+            datetime(2026, 3, 10, 11, 0),
+            total=Decimal("300.00"),
+            payment_method=SellGroup.PAYMENT_METODS.USD,
+        )
+
+        report = self._period_report().json()["report"]
+
+        # Total: 200 ZELLE + 300 USD = 500
+        # A ENTREGAR: 500 - 200 = 300
+        self.assertIn("TOTAL: $500.00 (200.00 ZELLE)", report)
+        self.assertIn("A ENTREGAR: $300.00", report)
+
+    @freeze_time("2026-03-10 12:00:00")
+    def test_period_report_sums_zelle_per_day(self):
+        """Los montos por Zelle se suman por día."""
+        self._make_group_at(
+            datetime(2026, 3, 10, 9, 0),
+            total=Decimal("100.00"),
+            payment_method=SellGroup.PAYMENT_METODS.ZELLE,
+        )
+        self._make_group_at(
+            datetime(2026, 3, 10, 10, 0),
+            total=Decimal("50.00"),
+            payment_method=SellGroup.PAYMENT_METODS.ZELLE,
+        )
+
+        report = self._period_report().json()["report"]
+
+        # 2 grupos ZELLE: 100 + 50 = 150
+        self.assertIn("10-Mar-2026 | Total: $150.00 (150.00 ZELLE)", report)
+
+    @freeze_time("2026-03-10 12:00:00")
+    def test_period_report_zelle_with_discount(self):
+        """El monto ZELLE se calcula neto (restando descuento)."""
+        self._make_group_at(
+            datetime(2026, 3, 10, 9, 0),
+            total=Decimal("100.00"),
+            discount=10,  # 10% = 10, neto = 90
+            payment_method=SellGroup.PAYMENT_METODS.ZELLE,
+        )
+        self._make_group_at(
+            datetime(2026, 3, 11, 11, 0),
+            total=Decimal("200.00"),
+            payment_method=SellGroup.PAYMENT_METODS.USD,
+        )
+
+        report = self._period_report(
+            start_date="2026-03-10", end_date="2026-03-11"
+        ).json()["report"]
+
+        # 10-Mar: 90 (zelle neto), 11-Mar: 200 USD
+        # ZELLE total: 90, A ENTREGAR: 290 - 90 = 200
+        self.assertIn("10-Mar-2026 | Total: $90.00 (90.00 ZELLE)", report)
+        self.assertIn("11-Mar-2026 | Total: $200.00", report)
+        self.assertIn("TOTAL: $290.00 (90.00 ZELLE)", report)
+        self.assertIn("A ENTREGAR: $200.00", report)
+
+    @freeze_time("2026-03-10 12:00:00")
+    def test_period_report_multiple_days_with_zelle(self):
+        """Zelle se muestra por día y el total zelle es la suma de todos los días."""
+        self._make_group_at(
+            datetime(2026, 3, 10, 9, 0),
+            total=Decimal("100.00"),
+            payment_method=SellGroup.PAYMENT_METODS.ZELLE,
+        )
+        self._make_group_at(
+            datetime(2026, 3, 11, 9, 0),
+            total=Decimal("200.00"),
+            payment_method=SellGroup.PAYMENT_METODS.ZELLE,
+        )
+        self._make_group_at(
+            datetime(2026, 3, 10, 11, 0),
+            total=Decimal("50.00"),
+            payment_method=SellGroup.PAYMENT_METODS.USD,
+        )
+
+        report = self._period_report(
+            start_date="2026-03-10", end_date="2026-03-11"
+        ).json()["report"]
+
+        # 10-Mar: 100 ZELLE + 50 USD = 150 total, (100.00 ZELLE)
+        # 11-Mar: 200 ZELLE total, (200.00 ZELLE)
+        # TOTAL: 350, ZELLE: 300, A ENTREGAR: 50
+        self.assertIn("10-Mar-2026 | Total: $150.00 (100.00 ZELLE)", report)
+        self.assertIn("11-Mar-2026 | Total: $200.00 (200.00 ZELLE)", report)
+        self.assertIn("TOTAL: $350.00 (300.00 ZELLE)", report)
+        self.assertIn("A ENTREGAR: $50.00", report)
+
+    @freeze_time("2026-03-10 12:00:00")
+    def test_period_report_no_zelle_shows_without_parentheses(self):
+        """Sin ventas Zelle, no se muestra el segmento entre paréntesis."""
+        self._make_group_at(
+            datetime(2026, 3, 10, 9, 0),
+            total=Decimal("100.00"),
+            payment_method=SellGroup.PAYMENT_METODS.USD,
+        )
+
+        report = self._period_report().json()["report"]
+
+        self.assertIn("10-Mar-2026 | Total: $100.00", report)
+        self.assertNotIn("ZELLE", report)
+        self.assertIn("A ENTREGAR: $100.00", report)
+
+    @freeze_time("2026-03-10 12:00:00")
     def test_period_report_shows_the_period_on_the_line_above_the_groups(self):
         """La fecha va en la linea superior, antes de la lista de días."""
         self._make_group_at(datetime(2026, 3, 10, 9, 0), total=Decimal("50.00"))
@@ -990,9 +1118,7 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
         period_line = next(
             i for i, line in enumerate(lines) if line.startswith("Periodo:")
         )
-        first_day_line = next(
-            i for i, line in enumerate(lines) if " | Total:" in line
-        )
+        first_day_line = next(i for i, line in enumerate(lines) if " | Total:" in line)
         total_line = next(
             i for i, line in enumerate(lines) if line.startswith("TOTAL:")
         )
@@ -1052,10 +1178,12 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
         """Un periodo sin ventas no revienta: informa cero grupos."""
         self._make_group_at(datetime(2026, 1, 1, 9, 0), total=Decimal("999.00"))
 
-        report = self._period_report().json()["report"]
+        # Consultar un periodo explícito que no incluye el grupo creado
+        response = self._period_report(start_date="2026-03-01", end_date="2026-03-01")
 
-        self.assertIn("Sin ventas en el periodo", report)
-        self.assertIn("TOTAL: $0.00", report)
+        self.assertEqual(response.json()["groups"], 0)
+        self.assertIn("Sin ventas en el periodo", response.json()["report"])
+        self.assertIn("TOTAL: $0.00", response.json()["report"])
 
     @freeze_time("2026-03-10 12:00:00")
     def test_period_report_never_reports_a_negative_amount(self):
@@ -1137,8 +1265,12 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
     @freeze_time("2026-03-10 12:00:00")
     def test_period_report_defaults_to_undelivered_groups(self):
         """Sin rango de fechas el reporte solo incluye grupos con delivered=False."""
-        self._make_group_at(datetime(2026, 3, 10, 9, 0), total=Decimal("50.00"), delivered=False)
-        self._make_group_at(datetime(2026, 3, 10, 10, 0), total=Decimal("30.00"), delivered=True)
+        self._make_group_at(
+            datetime(2026, 3, 10, 9, 0), total=Decimal("50.00"), delivered=False
+        )
+        self._make_group_at(
+            datetime(2026, 3, 10, 10, 0), total=Decimal("30.00"), delivered=True
+        )
 
         response = self._period_report()
         self.assertEqual(response.json()["groups"], 1)
@@ -1148,12 +1280,36 @@ class TestSellGroupsViewSetFunctionalities(BaseTestClass):
     @freeze_time("2026-03-10 12:00:00")
     def test_period_report_includes_delivered_groups_when_date_range_is_specified(self):
         """Si se especifica rango de fechas, el reporte incluye entregados y no entregados."""
-        self._make_group_at(datetime(2026, 3, 10, 9, 0), total=Decimal("50.00"), delivered=False)
-        self._make_group_at(datetime(2026, 3, 10, 10, 0), total=Decimal("30.00"), delivered=True)
+        self._make_group_at(
+            datetime(2026, 3, 10, 9, 0), total=Decimal("50.00"), delivered=False
+        )
+        self._make_group_at(
+            datetime(2026, 3, 10, 10, 0), total=Decimal("30.00"), delivered=True
+        )
 
         response = self._period_report(start_date="2026-03-10", end_date="2026-03-10")
         self.assertEqual(response.json()["groups"], 2)
         self.assertIn("TOTAL: $80.00", response.json()["report"])
+
+    @freeze_time("2026-03-10 12:00:00")
+    def test_period_report_formats_period_correctly_for_single_day_without_filter(self):
+        """Sin filtro y solo un día, el período muestra solo la fecha, sin 'al'."""
+        self._make_group_at(datetime(2026, 3, 10, 9, 0), total=Decimal("50.00"))
+
+        report = self._period_report().json()["report"]
+
+        self.assertIn("Periodo: 10-Mar-2026", report)
+        self.assertNotIn("al", report.split("Periodo:")[1].split("\n")[0])
+
+    @freeze_time("2026-03-10 12:00:00")
+    def test_period_report_formats_period_correctly_for_multi_day_without_filter(self):
+        """Sin filtro y múltiples días, el período muestra el rango completo."""
+        self._make_group_at(datetime(2026, 3, 8, 9, 0), total=Decimal("100.00"))
+        self._make_group_at(datetime(2026, 3, 10, 9, 0), total=Decimal("50.00"))
+
+        report = self._period_report().json()["report"]
+
+        self.assertIn("Periodo: 08-Mar-2026 al 10-Mar-2026", report)
 
     # ------------------------------------------------------------------
     # Listing: filters, search and ordering declared on the viewset
