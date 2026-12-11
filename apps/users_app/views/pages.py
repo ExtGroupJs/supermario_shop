@@ -199,6 +199,10 @@ def salescar(request):
     return render(request, "sales_products/salescar.html")
 
 
+def outer_sale(request):
+    return render(request, "sales_products/outer_sale.html")
+
+
 @user_passes_test(is_owner)
 def dashboard(request):
     return render(request, "dashboard/dashboard.html")

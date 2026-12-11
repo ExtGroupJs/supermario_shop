@@ -132,6 +132,7 @@ urlpatterns = [
     path("inputs/", login_required(pages.inputs), name="inputs"),
     path("sales_tienda/", login_required(pages.sales_tienda), name="sales_tienda"),
     path("salescar/", login_required(pages.salescar), name="salescar"),
+    path("outer_sale/", login_required(pages.outer_sale), name="outer_sale"),
     path("dashboard/", login_required(pages.dashboard), name="dashboard"),
     path("redireccionar/", login_required(pages.user_redirect), name="redireccionar"),
 ]

@@ -319,6 +319,12 @@ scratch. This page gets rid of all links and provides the needed markup only.
                   </a>
                 </li>
                    <li class="nav-item">
+                  <a href="{% url 'outer_sale' %}" class="nav-link">
+                    <i class="far fa-circle text-info nav-icon"></i>
+                    <p>{% blocktranslate %}Venta Externa{% endblocktranslate %}</p>
+                  </a>
+                </li>
+                   <li class="nav-item">
                   <a href="{% url 'clients' %}" class="nav-link">
                     <i class="far fa-circle text-primary nav-icon"></i>
                     <p>{% blocktranslate %}Clientes{% endblocktranslate %}</p>
