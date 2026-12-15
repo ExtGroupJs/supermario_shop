@@ -18,6 +18,7 @@ let selectedClientId = null;
 let lastSellGroupId = null;
 const defaultProductImage = document.getElementById("productImagen")?.src || "";
 let currentPaymentMethod = null; // 'Z' or 'U'
+let isClienteVip = false; // VIP checkbox state
 let allProductsLoaded = false;
 
 // Payment method selection handler
@@ -33,9 +34,44 @@ $(document).ready(function () {
 
   $("#payment_method").on("change", function () {
     const method = $(this).val();
-    currentPaymentMethod = method || null;
+    
+    // If payment method changes and there are products in the table, show confirmation
+    if (currentPaymentMethod && method && currentPaymentMethod !== method && productosSeleccionados.length > 0) {
+      Swal.fire({
+        title: "Cambiar método de pago",
+        text: "Se perderán los productos agregados en la tabla. ¿Desea continuar?",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Sí, cambiar",
+        cancelButtonText: "Cancelar",
+      }).then((result) => {
+        if (result.isConfirmed) {
+          currentPaymentMethod = method || null;
+          updatePaymentMethodUI();
+          toggleProductSearchEnabled();
+          // Clear the table
+          productosSeleccionados = [];
+          actualizarTabla();
+        } else {
+          // Revert the select2 to previous value
+          $("#payment_method").val(currentPaymentMethod).trigger("change.select2");
+        }
+      });
+    } else {
+      currentPaymentMethod = method || null;
+      updatePaymentMethodUI();
+      toggleProductSearchEnabled();
+    }
+  });
+
+  // VIP checkbox handler
+  $("#cliente_vip").on("change", function () {
+    isClienteVip = $(this).is(":checked");
     updatePaymentMethodUI();
-    toggleProductSearchEnabled();
+    // Recalculate prices for all products in table if VIP status changes
+    if (productosSeleccionados.length > 0) {
+      recalcularPreciosTabla();
+    }
   });
 
   cargarClientes();
@@ -48,10 +84,18 @@ function updatePaymentMethodUI() {
   if (currentPaymentMethod === "Z") {
     display.html('<span class="badge badge-info">ZELLE</span>');
   } else if (currentPaymentMethod === "U") {
-    display.html('<span class="badge badge-success">USD</span>');
+    display.html('<span class="badge badge-success">USD' + (isClienteVip ? ' (VIP: sin recargo)' : ' (+15%)') + '</span>');
   } else {
     display.html('<span class="text-muted">Sin seleccionar</span>');
     help.text("Debe seleccionar un método de pago antes de buscar productos.");
+  }
+
+  // Update displayed price if a product is selected
+  if (especificProducto && especificProducto.sell_price) {
+    const precioMostrar = calcularPrecioConMarkup(especificProducto.sell_price);
+    $("#productoDescripcionPrec").text(
+      `Precio: $${precioMostrar.toFixed(currentPaymentMethod === "U" && !isClienteVip ? 0 : 2)}`,
+    );
   }
 }
 
@@ -82,19 +126,30 @@ function toggleProductSearchEnabled() {
   }
 }
 
-// Calculate importe with USD markup if applicable
-function calcularImporte(precioBase, cantidad) {
+// Calculate unit price with USD markup if applicable
+function calcularPrecioConMarkup(precioBase) {
   try {
-    const base = Number(precioBase) * Number(cantidad);
-    if (currentPaymentMethod === "U") {
-      // USD: add 15% markup
-      return Math.round(base * 1.15 * 100) / 100; // round to 2 decimals
+    const base = Number(precioBase);
+    if (currentPaymentMethod === "U" && !isClienteVip) {
+      // USD: add 15% markup to unit price, round UP to next integer
+      // VIP clients skip the markup
+      return Math.ceil(base * 1.15);
     }
-    // ZELLE: base price
+    // ZELLE or VIP: base price (keep decimals)
     return Math.round(base * 100) / 100;
   } catch (e) {
+    console.error("Error calculando precio:", e);
+    return null;
+  }
+}
+
+// Calculate importe = precio * cantidad (precio already includes markup)
+function calcularImporte(precioConMarkup, cantidad) {
+  try {
+    return Math.round(Number(precioConMarkup) * Number(cantidad) * 100) / 100;
+  } catch (e) {
     console.error("Error calculando importe:", e);
-    return null; // Calculation failed
+    return null;
   }
 }
 
@@ -135,13 +190,13 @@ function buildComprobanteText({
 
   const productLines = productos
     .map((item, index) => {
-      const unitPrice = Number(item.precio || 0);
+      const unitPrice = Number(item.precio || 0); // already includes markup for USD
       const quantity = Number(item.cantidad || 0);
       const subtotal = Number(item.importe || 0);
       return [
         `${index + 1}. ${item.producto}`,
         `   Cantidad: ${quantity}`,
-        `   Precio base: $${unitPrice.toFixed(2)}`,
+        `   Precio unitario: $${unitPrice.toFixed(2)}`,
         `   Importe: $${subtotal.toFixed(2)}`,
       ].join("\n");
     })
@@ -365,8 +420,9 @@ function cargarProductoEspecifico(id) {
       $("#productoDescripcionExt").text(
         `Existencia: ${especificProducto.quantity}`,
       );
+      const precioMostrar = calcularPrecioConMarkup(especificProducto.sell_price);
       $("#productoDescripcionPrec").text(
-        `Precio: $${especificProducto.sell_price}`,
+        `Precio: $${precioMostrar.toFixed(currentPaymentMethod === "U" ? 0 : 2)}`,
       );
       mostrarImagenesProducto(especificProducto?.product);
 
@@ -445,16 +501,17 @@ $("#agregarProducto").on("click", function () {
   }
 
   const producto = $("#producto option:selected").text();
-  const precio = especificProducto.sell_price;
+  const precioBase = especificProducto.sell_price;
+  const precio = calcularPrecioConMarkup(precioBase); // precio with markup for USD
   const status = "preventa";
-  const importe = calcularImporte(precio, cantidadNum);
+  const importe = calcularImporte(precio, cantidadNum); // importe = precio * cantidad
   const pallet = especificProducto.pallet_label || "";
 
-  if (importe === null) {
+  if (precio === null || importe === null) {
     Swal.fire({
       icon: "error",
       title: "Error de cálculo",
-      text: "No se pudo calcular el importe. Intente nuevamente o contacte al administrador.",
+      text: "No se pudo calcular el precio/importe. Intente nuevamente o contacte al administrador.",
     });
     return;
   }
@@ -465,7 +522,8 @@ $("#agregarProducto").on("click", function () {
       producto,
       pallet,
       cantidad: cantidadNum,
-      precio,
+      precio, // unit price with markup
+      precioBase, // store base price for reference
       importe,
       status,
     });
@@ -489,6 +547,18 @@ function existe() {
   return exist;
 }
 
+// Recalculate prices for all products in table (when VIP status changes)
+function recalcularPreciosTabla() {
+  productosSeleccionados.forEach((item) => {
+    const precioBase = item.precioBase || item.precio; // fallback to current price if base not stored
+    const nuevoPrecio = calcularPrecioConMarkup(precioBase);
+    const nuevoImporte = calcularImporte(nuevoPrecio, item.cantidad);
+    item.precio = nuevoPrecio;
+    item.importe = nuevoImporte;
+  });
+  actualizarTabla();
+}
+
 // Actualizar la tabla de productos seleccionados
 function actualizarTabla() {
   importe_total = 0;
@@ -509,7 +579,7 @@ function actualizarTabla() {
                 <td>${item.producto}</td>
                 <td>${item.pallet || ""}</td>
                 <td>${item.cantidad}</td>
-                <td>$${item.precio}</td>
+                <td>$${item.precio.toFixed(2)}</td>
                 <td>${formatearImporte(item.importe)}</td>
                 <td><button type="button" title="delete" id="${item.id}" class="btn bg-olive" onclick="eliminarProducto('${item.id}')" ><i class="fas fa-trash"></i></button></td>
             </tr>
