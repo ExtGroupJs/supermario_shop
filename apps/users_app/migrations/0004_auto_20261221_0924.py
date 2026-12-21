@@ -2,12 +2,12 @@
 
 from django.db import migrations
 
+
 def change_user_id_on_logs_from_admin_to_dev(apps, schema_editor):
-    """
-    """
+    """ """
     SystemUser = apps.get_model("users_app", "SystemUser")
     dev_user = SystemUser.objects.filter(username="dev").only("id").first()
-    
+
     dev_id = dev_user.id if dev_user else None
     admin_id = SystemUser.objects.get(username="admin").id
 
@@ -16,12 +16,12 @@ def change_user_id_on_logs_from_admin_to_dev(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('users_app', '0003_systemuser_shop'),
+        ("users_app", "0003_systemuser_shop"),
     ]
 
     operations = [
-        migrations.RunPython(change_user_id_on_logs_from_admin_to_dev, migrations.RunPython.noop),
+        migrations.RunPython(
+            change_user_id_on_logs_from_admin_to_dev, migrations.RunPython.noop
+        ),
     ]
-
