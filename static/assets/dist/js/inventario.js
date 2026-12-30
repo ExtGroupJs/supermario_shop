@@ -17,6 +17,27 @@ $(function () {
 
 // Inicializar DataTable
 $(document).ready(function () {
+  const isAdmin = window.isAdmin === true;
+  const buttons = [];
+  if (isAdmin) {
+    buttons.push(
+      {
+        extend: "excel",
+        text: "Excel",
+        exportOptions: { columns: [2, 3, 4, 5], stripHtml: false },
+      },
+      {
+        extend: "pdf",
+        text: "PDF",
+        exportOptions: { columns: [2, 3, 4, 5], stripHtml: false },
+      },
+      {
+        extend: "print",
+        text: "Print",
+        exportOptions: { columns: [2, 3, 4, 5], stripHtml: false },
+      },
+    );
+  }
   const table = $("#tabla-de-Datos").DataTable({
     responsive: true,
     lengthMenu: [
@@ -24,32 +45,7 @@ $(document).ready(function () {
       [10, 25, 50, 100, "Todos"], // Etiquetas
     ],
     dom: '<"top"l>Bfrtip',
-    buttons: [
-      {
-        extend: "excel",
-        text: "Excel",
-        exportOptions: {
-          columns: [2, 3, 4, 5],
-          stripHtml: false, // No eliminar imágenes
-        },
-      },
-      {
-        extend: "pdf",
-        text: "PDF",
-        exportOptions: {
-          columns: [2, 3, 4, 5],
-          stripHtml: false, // No eliminar imágenes
-        },
-      },
-      {
-        extend: "print",
-        text: "Print",
-        exportOptions: {
-          columns: [2, 3, 4, 5],
-          stripHtml: false, // No eliminar imágenes
-        },
-      },
-    ],
+    buttons: buttons,
     serverSide: true,
     // Live search debounce is handled by serverSideAjax.
     searchDelay: 0,

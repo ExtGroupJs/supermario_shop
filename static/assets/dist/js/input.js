@@ -22,6 +22,15 @@ $(function () {
 });
 
 $(document).ready(function () {
+  const isAdmin = window.isAdmin === true;
+  const buttons = [];
+  if (isAdmin) {
+    buttons.push(
+      { extend: "excel", text: "Excel" },
+      { extend: "pdf", text: "PDF" },
+      { extend: "print", text: "Print" },
+    );
+  }
   const table = $("#tabla-de-Datos").DataTable({
     responsive: true,
     lengthMenu: [
@@ -29,20 +38,7 @@ $(document).ready(function () {
       [10, 25, 50, 100, "Todos"],
     ],
     dom: '<"top"l>Bfrtip',
-    buttons: [
-      {
-        extend: "excel",
-        text: "Excel",
-      },
-      {
-        extend: "pdf",
-        text: "PDF",
-      },
-      {
-        extend: "print",
-        text: "Print",
-      },
-    ],
+    buttons: buttons,
     serverSide: true,
     // Live search debounce is handled by serverSideAjax.
     searchDelay: 0,

@@ -11,32 +11,29 @@ const url = '/business-gestion/uploaded-files/'
 var load = document.getElementById("load");
 
 $(document).ready(function () {
+    const isAdmin = window.isAdmin === true;
+    const buttons = [
+        {
+            text: ' Agregar',
+            className: ' btn btn-primary btn-info',
+            action: function (e, dt, node, config) {
+                $('#modal-crear-elemento').modal('show');
+            },
+        },
+    ];
+    if (isAdmin) {
+        buttons.push(
+            { extend: 'excel', text: 'Excel' },
+            { extend: 'pdf', text: 'PDF' },
+            { extend: 'print', text: 'Imprimir' },
+        );
+    }
     $('table')
         .addClass('table table-hover')
         .DataTable({
             responsive: true,
             dom: '<"top"l>Bfrtip',
-            buttons: [
-                {
-                    text: ' Agregar',
-                    className: ' btn btn-primary btn-info',
-                    action: function (e, dt, node, config) {
-                        $('#modal-crear-elemento').modal('show');
-                    },
-
-                }, {
-                    extend: 'excel',
-                    text: 'Excel'
-                },
-                {
-                    extend: 'pdf',
-                    text: 'PDF'
-                },
-                {
-                    extend: 'print',
-                    text: 'Imprimir'
-                }
-            ],
+            buttons: buttons,
             //Adding server-side processing
             serverSide: true,
             // Live search debounce is handled by serverSideAjax.

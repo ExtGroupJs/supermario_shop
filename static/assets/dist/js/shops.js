@@ -13,31 +13,28 @@ $(function () {
 });
 
 $(document).ready(function () {
+  const isAdmin = window.isAdmin === true;
+  const buttons = [
+    {
+      text: "Crear",
+      className: " btn btn-primary btn-info",
+      action: function (e, dt, node, config) {
+        $("#modal-crear-shops").modal("show");
+      },
+    },
+  ];
+  if (isAdmin) {
+    buttons.push(
+      { extend: "excel", text: "Excel" },
+      { extend: "pdf", text: "PDF" },
+      { extend: "print", text: "Print" },
+    );
+  }
   $("table")
     .addClass("table table-hover")
     .DataTable({
       dom: '<"top"l>Bfrtip',
-      buttons: [
-        {
-          text: "Crear",
-          className: " btn btn-primary btn-info",
-          action: function (e, dt, node, config) {
-            $("#modal-crear-shops").modal("show");
-          },
-        },
-        {
-          extend: "excel",
-          text: "Excel",
-        },
-        {
-          extend: "pdf",
-          text: "PDF",
-        },
-        {
-          extend: "print",
-          text: "Print",
-        },
-      ],
+      buttons: buttons,
       //Adding server-side processing
       serverSide: true,
       // Live search debounce is handled by serverSideAjax.

@@ -30,14 +30,19 @@ function loadPalletHeader(palletId) {
 }
 
 function initShopProductsTable(palletId) {
-  $("#tabla-shop-products").DataTable({
-    responsive: true,
-    dom: '<"top"l>Bfrtip',
-    buttons: [
+  const isAdmin = window.isAdmin === true;
+  const buttons = [];
+  if (isAdmin) {
+    buttons.push(
       { extend: "excel", text: "Excel" },
       { extend: "pdf", text: "PDF" },
       { extend: "print", text: "Print" },
-    ],
+    );
+  }
+  $("#tabla-shop-products").DataTable({
+    responsive: true,
+    dom: '<"top"l>Bfrtip',
+    buttons: buttons,
     serverSide: true,
     // Live search debounce is handled by serverSideAjax.
     searchDelay: 0,

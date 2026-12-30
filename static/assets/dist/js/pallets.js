@@ -37,25 +37,31 @@ $(function () {
 });
 
 function initTable() {
-  $("#tabla-de-Datos").DataTable({
-    responsive: true,
-    dom: '<"top"l>Bfrtip',
-    buttons: [
-      {
-        text: "Crear",
-        className: "btn btn-primary btn-info",
-        action: function () {
-          editPallet = false;
-          selectedId = null;
-          resetForm();
-          $("#modal-crear-pallets .modal-title").text("Adicionar Pallet");
-          $("#modal-crear-pallets").modal("show");
-        },
+  const isAdmin = window.isAdmin === true;
+  const buttons = [
+    {
+      text: "Crear",
+      className: "btn btn-primary btn-info",
+      action: function () {
+        editPallet = false;
+        selectedId = null;
+        resetForm();
+        $("#modal-crear-pallets .modal-title").text("Adicionar Pallet");
+        $("#modal-crear-pallets").modal("show");
       },
+    },
+  ];
+  if (isAdmin) {
+    buttons.push(
       { extend: "excel", text: "Excel" },
       { extend: "pdf", text: "PDF" },
       { extend: "print", text: "Print" },
-    ],
+    );
+  }
+  $("#tabla-de-Datos").DataTable({
+    responsive: true,
+    dom: '<"top"l>Bfrtip',
+    buttons: buttons,
     serverSide: true,
     // Live search debounce is handled by serverSideAjax.
     searchDelay: 0,

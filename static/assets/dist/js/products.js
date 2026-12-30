@@ -38,43 +38,28 @@ $(function () {
 
 $(document).ready(function () {
   load.hidden = false;
-  const table = $("#tabla-de-Datos").DataTable({
-    lengthMenu: [
-      [10, 25, 50, 100, -1], // Valores
-      [10, 25, 50, 100, "Todos"], // Etiquetas
-    ],
-    responsive: true,
-    dom: '<"top"l>Bfrtip',
-    buttons: [
-      {
-        text: "Crear",
-        className: "btn btn-primary btn-info",
-        action: function (e, dt, node, config) {
-          $("#modal-crear-products").modal("show");
-        },
+  const isAdmin = window.isAdmin === true;
+  const buttons = [
+    {
+      text: "Crear",
+      className: "btn btn-primary btn-info",
+      action: function (e, dt, node, config) {
+        $("#modal-crear-products").modal("show");
       },
-      {
-        extend: "excel",
-        text: "Excel",
-      },
+    },
+  ];
+  if (isAdmin) {
+    buttons.push(
+      { extend: "excel", text: "Excel" },
       {
         extend: "pdf",
         text: "PDF",
-        exportOptions: {
-          columns: [0, 2, 3],
-          stripHtml: false, // No eliminar imágenes
-        },
+        exportOptions: { columns: [0, 2, 3], stripHtml: false },
       },
-
-
       {
         extend: "print",
         text: "Print",
-        exportOptions: {
-          columns: [0, 1],
-          stripHtml: false, // No eliminar imágenes
-        },
-
+        exportOptions: { columns: [0, 1], stripHtml: false },
         customize: function (doc) {
           let icono = `<div style="text-align: center;"><i class="nav-icon fas fa-car-crash text-danger"></i></div>`;
           doc.content[1].table.body.forEach((row) => {
@@ -96,7 +81,16 @@ $(document).ready(function () {
           });
         },
       },
+    );
+  }
+  const table = $("#tabla-de-Datos").DataTable({
+    lengthMenu: [
+      [10, 25, 50, 100, -1], // Valores
+      [10, 25, 50, 100, "Todos"], // Etiquetas
     ],
+    responsive: true,
+    dom: '<"top"l>Bfrtip',
+    buttons: buttons,
     // Adding server-side processing
     serverSide: true,
     // Live search debounce is handled by serverSideAjax.

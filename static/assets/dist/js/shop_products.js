@@ -254,23 +254,18 @@ $(function () {
 
 // Inicializar DataTable
 $(document).ready(function () {
-  const table = $("#tabla-de-Datos").DataTable({
-    autoWidth: true,
-    responsive: true,
-    lengthMenu: [
-      [10, 25, 50, 100, -1], // Valores
-      [10, 25, 50, 100, "Todos"], // Etiquetas
-    ],
-
-    dom: '<"top"l>Bfrtip',
-    buttons: [
-      {
-        text: "Crear",
-        className: "btn btn-primary btn-info",
-        action: function (e, dt, node, config) {
-          $("#modal-crear-shop-products").modal("show");
-        },
+  const isAdmin = window.isAdmin === true;
+  const buttons = [
+    {
+      text: "Crear",
+      className: "btn btn-primary btn-info",
+      action: function (e, dt, node, config) {
+        $("#modal-crear-shop-products").modal("show");
       },
+    },
+  ];
+  if (isAdmin) {
+    buttons.push(
       {
         text: "Excel",
         action: async function (e, dt, node, config) {
@@ -305,15 +300,28 @@ $(document).ready(function () {
           });
         },
       },
-      {
-        extend: "colvis",
-        text: "Ver",
-        columns: ":not(:last-child)",
-        columnText: function (dt, idx, title) {
-          return title || `Columna ${idx + 1}`;
-        },
+    );
+  }
+  buttons.push(
+    {
+      extend: "colvis",
+      text: "Ver",
+      columns: ":not(:last-child)",
+      columnText: function (dt, idx, title) {
+        return title || `Columna ${idx + 1}`;
       },
+    },
+  );
+  const table = $("#tabla-de-Datos").DataTable({
+    autoWidth: true,
+    responsive: true,
+    lengthMenu: [
+      [10, 25, 50, 100, -1], // Valores
+      [10, 25, 50, 100, "Todos"], // Etiquetas
     ],
+
+    dom: '<"top"l>Bfrtip',
+    buttons: buttons,
     serverSide: true,
     // Live search debounce is handled by serverSideAjax.
     searchDelay: 0,
